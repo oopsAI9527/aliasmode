@@ -1,0 +1,155 @@
+name: Tmp start loop
+on:
+  push:
+    branches: [tmp/firefox-start-loop]
+
+permissions:
+  actions: read
+  contents: read
+
+env:
+  ALIASMODE_FIREFOX_RELEASE: aliasmode-runtime-159.0-beta.43-r2
+  ALIASMODE_FIREFOX_BUILD_RUN_ID: "48833566269"
+  ALIASMODE_FIREFOX_BUILD_EVENT: workflow_dispatch
+  ALIASMODE_FIREFOX_BUILD_BRANCH: engine/159-next
+  ALIASMODE_FIREFOX_BUILD_SHA: 0357efe2a197356d49c5dafaefd429dd732e3af3
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.2.21
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.23.2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --disable-pip-version-check "playwright==1.58.0"
+      - run: bun install --frozen-lockfile
+      - name: Verify owned Firefox source build
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $run = gh api "repos/aliasmode/aliasmode-firefox/actions/runs/$env:ALIASMODE_FIREFOX_BUILD_RUN_ID" | ConvertFrom-Json
+          if (
+            $run.name -cne "Build and Release" -or
+            $run.path -cne ".github/workflows/build.yml" -or
+            $run.repository.full_name -cne "aliasmode/aliasmode-firefox" -or
+            $run.head_repository.full_name -cne "aliasmode/aliasmode-firefox" -or
+            $run.status -cne "completed" -or
+            $run.conclusion -cne "success" -or
+            $run.event -cne $env:ALIASMODE_FIREFOX_BUILD_EVENT -or
+            $run.head_branch -cne $env:ALIASMODE_FIREFOX_BUILD_BRANCH -or
+            $run.head_sha -cne $env:ALIASMODE_FIREFOX_BUILD_SHA
+          ) {
+            throw "AliasMode Firefox source build provenance is invalid"
+          }
+      - uses: actions/download-artifact@v4
+        with:
+          name: AliasModeBuilds-windows-x86_64
+          path: artifacts/firefox
+          github-token: ${{ github.token }}
+          repository: aliasmode/aliasmode-firefox
+          run-id: ${{ env.ALIASMODE_FIREFOX_BUILD_RUN_ID }}
+      - name: Extract verified owned browser
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $root = Resolve-Path ".\artifacts\firefox"
+          # The build artifact carries the archive and its checksum file.
+          $sums = Join-Path $root "SHA256SUMS-windows-x86_64"
+          if (Test-Path -LiteralPath $sums) {
+            $listed = ((Get-Content -LiteralPath $sums -Raw).Trim() -split '\s+')[0]
+            $actual = (Get-FileHash -LiteralPath (Join-Path $root "aliasmode-159.0-beta.43-win.x86_64.zip") -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($listed -cne $actual) { throw "AliasMode Firefox archive does not match its checksum file" }
+            Remove-Item -LiteralPath $sums
+          }
+          $entries = @(Get-ChildItem -LiteralPath $root -Force)
+          if (
+            $entries.Count -ne 1 -or
+            $entries[0].PSIsContainer -or
+            (($entries[0].Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) -or
+            $entries[0].Name -cne "aliasmode-159.0-beta.43-win.x86_64.zip"
+          ) {
+            throw "AliasMode Firefox artifact must contain exactly the approved archive"
+          }
+          $destination = Join-Path $env:RUNNER_TEMP "aliasmode-firefox"
+          Expand-Archive -LiteralPath $entries[0].FullName -DestinationPath $destination -Force
+          $executables = @(Get-ChildItem -LiteralPath $destination -Recurse -File -Filter "aliasmode.exe")
+          if ($executables.Count -ne 1) { throw "AliasMode Firefox archive must contain exactly one aliasmode.exe" }
+          $stdoutPath = Join-Path $env:RUNNER_TEMP "firefox-version-stdout.txt"
+          $stderrPath = Join-Path $env:RUNNER_TEMP "firefox-version-stderr.txt"
+          $timer = [Diagnostics.Stopwatch]::StartNew()
+          $process = Start-Process -FilePath $executables[0].FullName -ArgumentList "--version" -Wait -PassThru -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
+          $version = [IO.File]::ReadAllText($stdoutPath)
+          $versionError = [IO.File]::ReadAllText($stderrPath)
+          Write-Host "Firefox version probe exited $($process.ExitCode) after $($timer.Elapsed.TotalSeconds) seconds"
+          Write-Host "stdout: $version"
+          Write-Host "stderr: $versionError"
+          (Get-Item -LiteralPath $executables[0].FullName).VersionInfo | Select-Object ProductVersion, FileVersion, CompanyName, ProductName | Format-List
+          if ($process.ExitCode -ne 0 -or $version -notmatch '159\.0') {
+            throw "owned AliasMode Firefox did not report Firefox 159.0"
+          }
+          "ALIASMODE_FIREFOX_BINARY_PATH=$($executables[0].FullName)" | Add-Content $env:GITHUB_ENV
+          "ALIASMODE_FIREFOX_BINARY_SHA256=$((Get-FileHash -LiteralPath $executables[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant())" | Add-Content $env:GITHUB_ENV
+      - name: Prove source setup supplies Cloud browser runtimes
+        id: source-setup
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          foreach ($name in @(
+            "GH_TOKEN", "GITHUB_TOKEN",
+            "CLOAKBROWSER_BINARY_PATH", "CLOAKBROWSER_BINARY_SHA256",
+            "ALIASMODE_FIREFOX_BINARY_PATH", "ALIASMODE_FIREFOX_BINARY_SHA256"
+          )) {
+            Remove-Item "Env:$name" -ErrorAction SilentlyContinue
+          }
+          $proof = Join-Path $env:RUNNER_TEMP "cloud-launcher-smoke-$([guid]::NewGuid().ToString('N'))"
+          bun --no-env-file "$env:GITHUB_WORKSPACE\cli.ts" setup --state-root $proof
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          bun --no-env-file -e '
+            import { existsSync, realpathSync, readFileSync } from "node:fs";
+            import { applySourceRuntime } from "./source-runtime.ts";
+            const root = process.argv[1];
+            const runtime = JSON.parse(readFileSync(`${root}/browser-runtime.json`, "utf8"));
+            applySourceRuntime(root);
+            const normalize = (path) => {
+              const resolved = realpathSync(path).replace(/^\\\\\?\\/, "");
+              return process.platform === "win32" ? resolved.toLowerCase() : resolved;
+            };
+            const selected = Bun.which("node", { PATH: process.env.PATH });
+            if (!selected || normalize(selected) !== normalize(runtime.node)) throw new Error("source setup did not select its managed Node runtime");
+            for (const executable of [runtime.node, runtime.chromium.path, runtime.firefox.path]) {
+              if (!existsSync(executable)) throw new Error("source setup runtime executable is missing");
+            }
+          ' $proof
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          bun --no-env-file "$env:GITHUB_WORKSPACE\cli.ts" __cloud-launcher-smoke --headless --state-root $proof
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          bun --no-env-file "$env:GITHUB_WORKSPACE\cli.ts" __cloud-launcher-smoke --engine firefox --headless --state-root $proof
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "ALIASMODE_SOURCE_RUNTIME_ROOT=$proof" | Add-Content $env:GITHUB_ENV
+      - name: Diagnose Windows source setup failure
+        if: failure() && steps.source-setup.outcome == 'failure'
+        shell: pwsh
+        run: |
+          $proof = Join-Path $env:RUNNER_TEMP "source-setup-diagnostic-$([guid]::NewGuid().ToString('N'))"
+          bun --no-env-file -e '
+            import { setupSourceRuntime } from "./source-runtime.ts";
+            try {
+              await setupSourceRuntime(process.argv[1]);
+            } catch (error) {
+              console.error(error instanceof Error ? error.message : "source setup failed");
+              process.exit(1);
+            }
+          ' $proof
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Loop
+        shell: pwsh
+        run: bun scripts/tmp-start-loop.ts $env:ALIASMODE_FIREFOX_BINARY_PATH (Join-Path $env:RUNNER_TEMP 'loop') $env:ALIASMODE_FIREFOX_BINARY_SHA256 $env:ALIASMODE_SOURCE_RUNTIME_ROOT
