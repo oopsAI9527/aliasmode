@@ -1,0 +1,26 @@
+name: firewall
+on: { push: { branches: [tmp/fwt] } }
+permissions: { contents: read }
+jobs:
+  fw:
+    strategy: { fail-fast: false, matrix: { os: [windows-latest, windows-11-arm] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: |
+          Get-NetFirewallProfile | Select-Object Name,Enabled,NotifyOnListen,DefaultInboundAction | Format-Table | Out-String
+          Set-NetFirewallProfile -All -Enabled True -NotifyOnListen True -DefaultInboundAction Block
+          Get-NetFirewallProfile | Select-Object Name,Enabled,NotifyOnListen | Format-Table | Out-String
+          Get-NetConnectionProfile | Select-Object Name,NetworkCategory | Format-Table | Out-String
+          $src=Split-Path (Get-Command python).Source
+          $log='Microsoft-Windows-Windows Firewall With Advanced Security/Firewall'
+          foreach ($k in 'any0','lan0','anyP','lanP','loopP','tcp') {
+            $d="$env:RUNNER_TEMP\py-$k"; Copy-Item $src $d -Recurse; $exe="$d\app-$k.exe"; Copy-Item "$d\python.exe" $exe
+            $t=Get-Date; & $exe scripts/fwt/fw.py $k send; Start-Sleep 3
+            "--- $k"; Get-WinEvent -LogName $log -ErrorAction SilentlyContinue | Where-Object { $_.TimeCreated -ge $t } | ForEach-Object { "$($_.Id) $(($_.Message -split "`n" | Select-Object -First 8) -join ' | ')" }
+            Get-NetFirewallApplicationFilter | Where-Object { $_.Program -like "*app-$k.exe" } | ForEach-Object { "RULE $($_.Program)" }
+            Get-Process | Where-Object { $_.MainWindowTitle -like '*Security*' -or $_.ProcessName -like '*firewall*' -or $_.ProcessName -like 'consent*' -or $_.ProcessName -like 'SecurityHealth*' } | ForEach-Object { "PROC $($_.ProcessName) $($_.MainWindowTitle)" }
+          }
+          exit 0
