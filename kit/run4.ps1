@@ -1,4 +1,4 @@
-# run4.ps1 [checkers|probes|gates|tests|all]: Chromium 160 against stock 160 on the signed-in desktop of the GPU machine
+# run4.ps1 [checkers|probes|random|gates|tests|all]: Chromium 160 against stock 160 on the signed-in desktop of the GPU machine
 param($what='all')
 . C:\gputest\vars4.ps1
 $r='C:\gputest'; $ErrorActionPreference='Continue'; $ProgressPreference='SilentlyContinue'
@@ -39,12 +39,39 @@ if($what -eq 'lane3'){                                 # clocks that count from 
  "the computer was started at $((Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToUniversalTime().ToString('MM-dd HH:mm:ss.fff'))"
  & "$r\py\python.exe" "$r\look\two.py" $o; & "$r\py\python.exe" "$r\look\cardclock.py" $o
 }
+if($what -in 'random','all'){                         # thousands of random drawings, layouts, sounds, letters and calls: ours equals stock on this card
+ $w=foreach($l in 'random1','random2'){ Start-Process powershell.exe -WindowStyle Hidden -PassThru -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File C:\gputest\run4.ps1 $l" -RedirectStandardOutput "$r\out\$l.txt" }
+ $w | Wait-Process -Timeout 1200; Get-Content "$r\out\random1.txt","$r\out\random2.txt"
+}
+if($what -in 'random1','random2'){
+ $o="$r\out\rnd"; New-Item -ItemType Directory -Force $o,"$app\scripts\fflook" | Out-Null; $env:ONCE='1'; $env:SANDBOX='1'; $env:OWN='windows'; $env:WINFONTS='x'; $env:MACFONTS='x'; $t=Get-Date
+ $card=(Get-CimInstance Win32_VideoController | % Name) -match 'NVIDIA|AMD|Radeon|Intel'
+ $q='fz2d','fz2dgl','fz2e','fzsvg','fzlay8','fzaud','fzgeo','fzwork','fzexp','fzintl','fzvid','fzgl','fzapi','fzapiw','fzrtc','fzcodec','fzreq','fzmix','tafont','unitq','gdiw','sitk','locw','emo','glp','glx','fzfall'
+ function Wait-All($list,$s){ foreach($p in $list){ if(!$p.WaitForExit([Math]::Max(1000,$s*1000))){ & taskkill.exe /T /F /PID $p.Id | Out-Null; "timeout $($p.Id)" } } }
+ if($what -eq 'random1'){
+  Copy-Item "$r\look\fzreqserver.mjs","$r\look\fzreqpage.js" "$r\pr4\probes\"; $srv=Start-Process "$node\node.exe" -WindowStyle Hidden -PassThru -ArgumentList "`"$r\pr4\probes\fzreqserver.mjs`""
+  $own=@(& $bun "$r\look\appargs.ts" ($app -replace '\\','/') "$eng\chrome.exe" windows 701 $(if($card){'0'}else{'1'}) | % { $_ -replace '^--fingerprint-noise=.*','--fingerprint-noise=2,fonts=0,text=0,emoji=0,curves=0,gradients=0,webgl=0' })
+  $own | Set-Content "$o\flags-windows.txt"; $w=@($own | ? { $_ -match '^--window-size|^--text-|^--force-device-scale-factor' })+'--test-type'
+  foreach($k in $q){ $env:PROBE="./$k.js"; foreach($i in 1,2){
+   $list=foreach($n in "stock$i","own$i"){ $a=@("$r\pr4\probes\p.mjs")+$(if($n -like 'own*'){ @("$eng\chrome.exe")+$own }else{ @($cft)+$w+'--disable-field-trial-config' })
+    Start-Process "$node\node.exe" -WindowStyle Hidden -PassThru -ArgumentList ($a | % { '"'+$_+'"' }) -RedirectStandardOutput "$o\$n.$k.json" -RedirectStandardError "$o\$n.$k.err" }
+   Wait-All $list 240 } }
+  Stop-Process -Id $srv.Id -ErrorAction SilentlyContinue; "Chromium $([int]((Get-Date)-$t).TotalSeconds) s"; & "$r\py\python.exe" "$r\look\fzr.py" $o cr 2
+ } else {
+  Copy-Item "$r\look\fflook.ts","$r\pr4\probes\*.js" "$app\scripts\fflook\"; $ff=(Get-ChildItem "$r\ff-$FFTAG" -Recurse -Filter aliasmode.exe)[0].FullName
+  $env:NOCANVAS='1'; $env:LATE='600000'; $env:PROBES=($q | ? { $_ -ne 'fz2dgl' }) -join ','
+  foreach($i in 1,2){ foreach($n in 'stock','windows'){ $env:MOREPREFS=if($n -eq 'stock'){ '["\"gfx.font_rendering.cleartype_params.gamma\", 1800","\"gfx.font_rendering.cleartype_params.enhanced_contrast\", 50"'+$(if($card){''}else{',"\"webgl.force-enabled\", true"'})+']' }else{''}
+   if($n -ne 'stock'){ Remove-Item Env:MOREPREFS -ErrorAction SilentlyContinue }; $x=if($n -eq 'stock'){"$r\sf-$FFV\core\firefox.exe"}else{$ff}
+   Wait-All @(Start-Process $bun -WorkingDirectory $app -WindowStyle Hidden -PassThru -ArgumentList "scripts/fflook/fflook.ts `"$o\ff-$n-$i.json`" `"$x`" $n" -RedirectStandardOutput "$o\ff-$n-$i.log" -RedirectStandardError "$o\ff-$n-$i.err") 600 } }
+  "Firefox $([int]((Get-Date)-$t).TotalSeconds) s"; & "$r\py\python.exe" "$r\look\fzr.py" $o ff 2 windows
+ }
+}
 if($what -in 'gates','all'){ $env:FIREFOX_BIN="$r\sf-$FFV\core\firefox.exe"; $ffd=(Get-ChildItem "$r\ff-$FFTAG" -Recurse -Filter aliasmode.exe)[0].DirectoryName
  $tz=(Get-TimeZone).Id; Set-TimeZone -Id 'Central Standard Time'   # the zone that the gates' profiles claim, so stock shows it too
  Set-Location $app; & $bun scripts/gates/gates.mjs "chromium:$eng,firefox:$ffd" windows --only p,a,b --site "$r\site4" --out "$r\out\g160" --runtimes "$r\rt160" *> "$r\out\g160.txt"; "gates exit $LASTEXITCODE"; Set-TimeZone -Id $tz }
 if($what -in 'tests','all'){
  $env:PYTHONPATH="$repo\python"; Set-Location "$repo\tests"
- $parts=@('test_profile.py test_browser_answers.py','test_webgl_geometry.py test_webgpu_vertices.py','test_stock_parity.py test_claims_hold.py test_call_codecs.py','test_gpu_catalogue.py test_host_mode.py test_second_display.py test_letters.py','test_media_devices.py test_window_badge.py','test_readback.py test_windows_fonts.py test_claimed_system.py','test_webgpu_textures.py test_texture_formats.py test_answers_per_system.py')
+ $parts=@('test_profile.py test_browser_answers.py','test_webgl_geometry.py test_webgpu_vertices.py','test_stock_parity.py test_claims_hold.py test_call_codecs.py','test_gpu_catalogue.py test_host_mode.py test_second_display.py test_letters.py','test_media_devices.py test_window_badge.py test_start_of_computer.py','test_readback.py test_windows_fonts.py test_claimed_system.py','test_webgpu_textures.py test_texture_formats.py test_answers_per_system.py')
  $n=0; $p=foreach($f in $parts){ $n++; $f=($f.Split(' ') | ? { Test-Path $_ }) -join ' '; Start-Process "$r\py\python.exe" -WindowStyle Hidden -PassThru -ArgumentList "-m pytest -q --tb=short -rf -p no:cacheprovider --modes=bare --personas=windows --binary `"$eng\chrome.exe`" $f" -RedirectStandardOutput "$r\out\t160-$n.txt" -RedirectStandardError "$r\out\t160-$n.err"; if($n % 3 -eq 0){ Start-Sleep 60 } }
  $p | Wait-Process -Timeout 900 -ErrorAction SilentlyContinue
  Get-ChildItem "$r\out\t160-*.txt" | % { "$($_.Name): $((Get-Content $_)[-1])"; Get-Content $_ | Select-String '^FAILED' | % { "  $_".Substring(0,[Math]::Min(200,"  $_".Length)) } }
