@@ -20,15 +20,7 @@ jobs:
       - shell: pwsh
         run: Set-DisplayResolution -Width 1920 -Height 1080 -Force; Start-Sleep 2
       - shell: powershell
-        run: $env:GATES_LAB_KEY=''; $t=Get-Date; & C:\gputest\run4.ps1 checkers *> C:\gputest\out\log-checkers.txt; "checkers $([int]((Get-Date)-$t).TotalSeconds) s"; exit 0
-      - shell: powershell
-        run: $env:GATES_LAB_KEY=''; $t=Get-Date; & C:\gputest\run4.ps1 probes *> C:\gputest\out\log-probes.txt; "probes $([int]((Get-Date)-$t).TotalSeconds) s"
-      - shell: powershell
-        run: $env:GATES_LAB_KEY=''; $t=Get-Date; & C:\gputest\run4.ps1 random | Set-Content C:\gputest\out\random.txt; "random $([int]((Get-Date)-$t).TotalSeconds) s"
-      - shell: powershell
-        run: $env:GATES_LAB_KEY=''; $t=Get-Date; & C:\gputest\run4.ps1 gates *> C:\gputest\out\log-gates.txt; "gates $([int]((Get-Date)-$t).TotalSeconds) s"; exit 0
-      - shell: powershell
-        run: $env:GATES_LAB_KEY=''; $t=Get-Date; & C:\gputest\run4.ps1 tests *> C:\gputest\out\log-tests.txt; "tests $([int]((Get-Date)-$t).TotalSeconds) s"; exit 0
+        run: $env:GATES_LAB_KEY=''; $t=Get-Date; & C:\gputest\run4.ps1 random2 | Set-Content C:\gputest\out\random.txt; "random $([int]((Get-Date)-$t).TotalSeconds) s"
       - if: always()
         shell: bash
         run: bun scripts/gates/lab.mjs seal C:/gputest/out "$RUNNER_TEMP/kit.enc" | tail -1

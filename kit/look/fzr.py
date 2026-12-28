@@ -2,12 +2,13 @@
 import json,sys,glob,os,collections
 D,E=sys.argv[1:3]; M=int(sys.argv[3]) if len(sys.argv)>3 else 6
 def L(f,p):
-    d=json.load(open(f)); d=d.get('light') if E=='cr' else d.get(p); 
-    if d is None: return None
+    d=json.load(open(f,encoding='utf-8')); d=d.get('light') if E=='cr' else d.get(p)
+    if not d: return None
     d=d.get('value',d) if 'out' not in d else d
-    return d if 'out' in d else None
+    if 'out' not in d: d={'out':[json.dumps(v) for v in d.values()],'kinds':list(d)}  # a probe with a name for each value
+    return d
 own=[o for o in ('windows','macos','linux') if glob.glob(f'{D}/flags-{o}.txt') or 1]
-P=sorted({os.path.basename(f).split('.')[1] for f in glob.glob(f'{D}/*.*.json')}) if E=='cr' else sorted(k for k in json.load(open(glob.glob(f'{D}/ff-stock-1.json')[0])) if k!='who')
+P=sorted({os.path.basename(f).split('.')[1] for f in glob.glob(f'{D}/*.*.json')}) if E=='cr' else sorted(k for k in json.load(open(glob.glob(f'{D}/ff-stock-1.json')[0],encoding='utf-8')) if k!='who')
 def grp(name,p):
     fs=sorted(glob.glob(f'{D}/{name}[0-9].{p}.json')+glob.glob(f'{D}/{name}.{p}.json')) if E=='cr' else sorted(glob.glob(f'{D}/ff-{name}-[0-9].json'))
     r=[]

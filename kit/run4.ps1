@@ -46,7 +46,7 @@ if($what -in 'random','all'){                         # thousands of random draw
 if($what -in 'random1','random2'){
  $o="$r\out\rnd"; New-Item -ItemType Directory -Force $o,"$app\scripts\fflook" | Out-Null; $env:ONCE='1'; $env:SANDBOX='1'; $env:OWN='windows'; $env:WINFONTS='x'; $env:MACFONTS='x'; $t=Get-Date
  $card=(Get-CimInstance Win32_VideoController | % Name) -match 'NVIDIA|AMD|Radeon|Intel'
- $q='fz2d','fz2dgl','fz2e','fzsvg','fzlay8','fzaud','fzgeo','fzwork','fzexp','fzintl','fzvid','fzgl','fzapi','fzapiw','fzrtc','fzcodec','fzreq','fzmix','tafont','unitq','gdiw','sitk','locw','emo','glp','glx','fzfall'
+ $q='fz2d','fz2dgl','fz2e','fzsvg','fzlay8','fzaud','fzgeo','fzwork','fzexp','fzintl','fzvid','fzgl','fzapi','fzapiw','fzrtc','fzcodec','fzreq','fzmix','tafont','unitq','gdiw','sitk','locw','tmet','gbox','emo','glp','glx','fzfall'
  function Wait-All($list,$s){ foreach($p in $list){ if(!$p.WaitForExit([Math]::Max(1000,$s*1000))){ & taskkill.exe /T /F /PID $p.Id | Out-Null; "timeout $($p.Id)" } } }
  if($what -eq 'random1'){
   Copy-Item "$r\look\fzreqserver.mjs","$r\look\fzreqpage.js" "$r\pr4\probes\"; $srv=Start-Process "$node\node.exe" -WindowStyle Hidden -PassThru -ArgumentList "`"$r\pr4\probes\fzreqserver.mjs`""
@@ -58,7 +58,7 @@ if($what -in 'random1','random2'){
    Wait-All $list 240 } }
   Stop-Process -Id $srv.Id -ErrorAction SilentlyContinue; "Chromium $([int]((Get-Date)-$t).TotalSeconds) s"; & "$r\py\python.exe" "$r\look\fzr.py" $o cr 2
  } else {
-  Copy-Item "$r\look\fflook.ts","$r\pr4\probes\*.js" "$app\scripts\fflook\"; $ff=(Get-ChildItem "$r\ff-$FFTAG" -Recurse -Filter aliasmode.exe)[0].FullName
+  Copy-Item "$r\look\fflook.ts","$r\pr4\probes\*.js" "$app\scripts\fflook\"; Copy-Item "$r\look\auditx.ts" "$app\scripts\engine-audit\"; $ff=(Get-ChildItem "$r\ff-$FFTAG" -Recurse -Filter aliasmode.exe)[0].FullName
   $env:NOCANVAS='1'; $env:LATE='600000'; $env:PROBES=($q | ? { $_ -ne 'fz2dgl' }) -join ','
   foreach($i in 1,2){ foreach($n in 'stock','windows'){ $env:MOREPREFS=if($n -eq 'stock'){ '["\"gfx.font_rendering.cleartype_params.gamma\", 1800","\"gfx.font_rendering.cleartype_params.enhanced_contrast\", 50"'+$(if($card){''}else{',"\"webgl.force-enabled\", true"'})+']' }else{''}
    if($n -ne 'stock'){ Remove-Item Env:MOREPREFS -ErrorAction SilentlyContinue }; $x=if($n -eq 'stock'){"$r\sf-$FFV\core\firefox.exe"}else{$ff}
