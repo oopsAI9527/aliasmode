@@ -46,7 +46,7 @@ if($what -in 'random','all'){                         # thousands of random draw
 if($what -in 'random1','random2'){
  $o="$r\out\rnd"; New-Item -ItemType Directory -Force $o,"$app\scripts\fflook" | Out-Null; $env:ONCE='1'; $env:SANDBOX='1'; $env:OWN='windows'; $env:WINFONTS='x'; $env:MACFONTS='x'; $t=Get-Date
  $card=(Get-CimInstance Win32_VideoController | % Name) -match 'NVIDIA|AMD|Radeon|Intel'
- $q='fz2d','fz2dgl','fz2e','fzsvg','fzlay8','fzaud','fzgeo','fzwork','fzexp','fzintl','fzvid','fzgl','fzapi','fzapiw','fzrtc','fzcodec','fzreq','fzmix','tafont','unitq','gdiw','sitk','locw','tmet','gbox','emo','glp','glx','fzfall'
+ $q='fz2d','fz2dgl','fz2e','fzsvg','fzlay8','fzaud','fzgeo','fzwork','fzexp','fzintl','fzvid','fzgl','fzapi','fzapiw','fzrtc','fzcodec','fzreq','fzmix','tafont','unitq','gdiw','sitk','locw','tmet','gbox','gpix','gstroke','tgrey','emo','glp','glx','fzfall'
  function Wait-All($list,$s){ foreach($p in $list){ if(!$p.WaitForExit([Math]::Max(1000,$s*1000))){ & taskkill.exe /T /F /PID $p.Id | Out-Null; "timeout $($p.Id)" } } }
  if($what -eq 'random1'){
   Copy-Item "$r\look\fzreqserver.mjs","$r\look\fzreqpage.js" "$r\pr4\probes\"; $srv=Start-Process "$node\node.exe" -WindowStyle Hidden -PassThru -ArgumentList "`"$r\pr4\probes\fzreqserver.mjs`""
