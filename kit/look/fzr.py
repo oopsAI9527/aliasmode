@@ -25,7 +25,7 @@ for p in P:
         if not S or not O: 
             if a=='stock': print(p,a,b,'missing',len(S),len(O))
             continue
-        n=min(len(S[0]['out']),len(O[0]['out'])); un=0; dis=[]
+        n=min(len(q['out']) for q in S+O); un=0; dis=[]
         for i in range(n):
             x={q['out'][i] for q in S}; y={q['out'][i] for q in O}; un+=len(x)>1 or len(y)>1
             if not x&y: dis.append(i)
