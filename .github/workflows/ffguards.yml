@@ -1,0 +1,40 @@
+name: WebGL calls on Macs (test only)
+on: { push: { branches: [tmp/ff-macguards] } }
+permissions: { contents: read, actions: read }
+env: { FX: "3d3f5294bbfeffa182f7b12c1b6fcc961938d265", BUILD: "52744999590", PACKS: "52617572339" }
+jobs:
+  guards:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ { name: mac15x, runner: macos-15-intel, arch: x86_64 }, { name: mac26, runner: macos-26, arch: arm64 } ]
+        part: [ wgext ]
+    name: ${{ matrix.os.name }}-${{ matrix.part }}
+    runs-on: ${{ matrix.os.runner }}
+    timeout-minutes: 85
+    env: { GATES_LAB_KEY: "${{ secrets.GATES_LAB_KEY }}", GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.2.21 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - shell: bash
+        run: |
+          set -e; T=$RUNNER_TEMP; mkdir "$T/dl" "$T/b" "$T/out" "$T/packs" "$T/pk"
+          gh run download "$BUILD" -R aliasmode/aliasmode-firefox -n AliasModeBuilds-macos-${{ matrix.os.arch }} -D "$T/dl" &
+          gh run download "$PACKS" -R aliasmode/aliasmode-firefox -n AliasModeFontPacks -D "$T/pk" &
+          git clone -q --filter=blob:none https://github.com/aliasmode/aliasmode-firefox "$T/fx" && git -C "$T/fx" checkout -q "$FX"; wait
+          ditto -x -k "$(ls "$T"/dl/*.zip | head -1)" "$T/b"; xattr -cr "$T/b"; test -x "$T/b/AliasMode.app/Contents/MacOS/aliasmode"
+          for s in windows linux macos; do mkdir "$T/packs/$s"; unzip -q "$(ls "$T"/pk/aliasmode-fonts-$s-*.zip | head -1)" -d "$T/packs/$s"; done; rm -r "$T/pk" "$T/dl"
+          python3 -m venv "$T/venv"; "$T/venv/bin/pip" install -q -e "$T/fx/python" fonttools pillow numpy psutil tzdata; "$T/venv/bin/python" "$T/fx/python/scripts/pin-fpgen-model.py" 2>&1 | tail -1
+          sw_vers | tr '\n' ' '; sysctl -n machdep.cpu.brand_string; df -h / | tail -1
+      - shell: bash
+        run: |
+          T=$RUNNER_TEMP; curl -sSfL --retry 5 -o "$T/s.dmg" "https://archive.mozilla.org/pub/firefox/releases/163.0b7/mac/en-US/Firefox%20163.0b7.dmg"; mkdir "$T/m" "$T/st"; hdiutil attach -quiet -nobrowse -mountpoint "$T/m" "$T/s.dmg"; cp -R "$T/m/Firefox.app" "$T/st/"; hdiutil detach -quiet "$T/m" || true; xattr -cr "$T/st/Firefox.app"
+          cp scripts/osp/wgext.py "$T/wgext.py"; export ALIASMODE_FONT_PACKS="$T/packs"
+          "$T/venv/bin/python" "$T/wgext.py" "$T/b/AliasMode.app/Contents/MacOS/aliasmode" "$T/st/Firefox.app/Contents/MacOS/firefox" "$T/fx" "$T/out/wgext.txt" > "$T/out/run.log" 2>&1 || echo "the script ended early"
+          wc -l "$T/out/wgext.txt"
+          bun scripts/gates/lab.mjs seal "$RUNNER_TEMP/out" "$RUNNER_TEMP/guards.enc"
+      - uses: actions/upload-artifact@v4
+        with: { name: "guards-${{ matrix.os.name }}-${{ matrix.part }}", path: "${{ runner.temp }}/guards.enc" }
