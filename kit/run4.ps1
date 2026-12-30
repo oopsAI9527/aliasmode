@@ -20,7 +20,7 @@ if($what -in 'probes','all'){
 if($what -in 'lane1','lane2'){
  $o="$r\out\pr160"; New-Item -ItemType Directory -Force $o | Out-Null; $env:ONCE='1'; $env:SANDBOX='1'
  $who=if($what -eq 'lane1'){ [ordered]@{ stock=@($cft); win=@("$eng\chrome.exe",'--fingerprint=4242','--fingerprint-platform=windows')+$ai } } else { [ordered]@{ host=@("$eng\chrome.exe",'--fingerprint=4242','--fingerprint-platform=windows','--fingerprint-gpu-host','--fingerprint-noise=2,fonts=0')+$ai; mac=@("$eng\chrome.exe",'--fingerprint=4242','--fingerprint-platform=macos')+$ai } }
- foreach($q in 'caps','caps2','play','hlsl','shtest','nan2','relaxed','share','kmap','math','wgpu','tex','aud2'){ foreach($w in $who.Keys){ $env:PROBE="./$q.js"
+ foreach($q in 'caps','caps2','play','hlsl','shtest','nan2','relaxed','share','kmap','math','wgpu','tex','aud2','opq'){ foreach($w in $who.Keys){ $env:PROBE="./$q.js"
   $a=@("$r\pr4\probes\p.mjs")+$who[$w]; $p=Start-Process "$node\node.exe" -WindowStyle Hidden -PassThru -ArgumentList ($a | % { '"'+$_+'"' }) -RedirectStandardOutput "$o\$w-$q.json" -RedirectStandardError "$o\$w-$q.err"
   if(!$p.WaitForExit(90000)){ & taskkill.exe /T /F /PID $p.Id | Out-Null; "timeout $w $q" } } }
  "$what done $((Get-ChildItem $o -Filter *.json | ? Length -gt 50).Count)"
