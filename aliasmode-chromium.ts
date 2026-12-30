@@ -29,21 +29,21 @@ const PINS = {
   },
   macosArm64: {
     version: "160.0.8195.83",
-    archiveSha256: "dc0bc2807c75b4339d38638ab78d6fc057a05b9b2981dc24d2abd01e7621a021",
-    size: 167614214,
+    archiveSha256: "ab48dca64be529a04b9d9e6d267a80196cea154523525049aec8bb639a774e06",
+    size: 167620214,
     executableSha256: "5ba8f34b9c08c6f78a9d46f1003fb08b0ef52bf2433b33fde8a2861b2167ed6e",
   },
   macosX64: {
     version: "160.0.8195.83",
-    archiveSha256: "4f4c781475ce0b3c63a0bf4f52c7c9b592d21207f0c8701c6279c31c59e3c952",
-    size: 177986929,
+    archiveSha256: "e0e743ad4a674bb7576305784bc7d83bb1413d2ce4ff8afb1d25602cf06b0ab3",
+    size: 177989394,
     executableSha256: "8d6c21c88dd79906870fac439892e3a879fe9a1f0957fb1e078e8fc607a13302",
   },
   linux: {
     version: "160.0.8195.83",
-    archiveSha256: "6877e125f2b050c63c01bddc39576e3a47cf32ec560ffc860b7891a535b48e43",
-    size: 183526356,
-    executableSha256: "1735a9e36f05c461549de57e9bfe222d90a30ca13989f4d50277dcf59b307354",
+    archiveSha256: "578ee292b9602b040d0d6251193d162ad1564e83eca2609e9e2bbb20b5a59ef8",
+    size: 183577350,
+    executableSha256: "29075ab5c2a181fed972cf75c75bfaae8a416fcc08a7071742f5ef1136c8a2d5",
   },
 };
 /** One target's pin with the names that follow from it: the archive's folder, its URL and the runtime folder. */
@@ -53,7 +53,7 @@ function pinned(pin: (typeof PINS)[keyof typeof PINS], target: string, extension
   return {
     ...pin,
     root,
-    url: `https://github.com/aliasmode/aliasmode-chromium/releases/download/${({"windows-x64": "gates-candidate-chromium-160-68", "macos-arm64": "gates-candidate-chromium-160-mac-34", "macos-x64": "gates-candidate-chromium-160-mac-35", "linux-x64": "gates-candidate-chromium-160-linux-9"} as Record<string, string>)[target] ?? `v${release}`}/${root}.${extension}`,
+    url: `https://github.com/aliasmode/aliasmode-chromium/releases/download/${({"windows-x64": "gates-candidate-chromium-160-68", "macos-arm64": "gates-candidate-chromium-160-mac-39", "macos-x64": "gates-candidate-chromium-160-mac-38", "linux-x64": "gates-candidate-chromium-160-linux-11"} as Record<string, string>)[target] ?? `v${release}`}/${root}.${extension}`,
     dir: `chromium-${release}`,
   };
 }
