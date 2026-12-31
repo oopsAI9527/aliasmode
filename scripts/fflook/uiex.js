@@ -1,0 +1,9 @@
+(async () => { // exact widths of Chinese beside the system font and beside other fonts, by size, weight, zoom and direction
+  const out = {}, kinds = {}, c = new OffscreenCanvas(10, 10).getContext('2d'), L = ['\u4e2d', '\u3042', '\u3001', '\uff21', '\u3105', '\u32c0', '\u4db6', '\u4e2d\u6587\u5b57'];
+  const w = (f, l) => { c.font = f; return c.measureText(l).width; };
+  out.sizes = {}; for (const g of [400, 700]) for (let z = 8; z <= 40; z += .25) out.sizes[g + ' ' + z] = L.map(l => w(`${g} ${z}px system-ui`, l));
+  out.beside = {}; for (const f of ['Times New Roman', 'Georgia', 'Helvetica', 'Menlo', 'ui-monospace', 'ui-serif', 'ui-rounded', 'ui-sans-serif', '-apple-system', 'BlinkMacSystemFont', 'Snell Roundhand', 'Zapfino', 'PingFang SC']) for (const z of [14, 50, 100]) for (const g of ['', 'bold ', 'italic ']) out.beside[g + z + ' ' + f] = L.map(l => w(`${g}${z}px "${f}"`.replace(/"(ui-[a-z-]+|-apple-system|BlinkMacSystemFont)"/, '$1'), l));
+  const d = document.createElement('div'); document.body.append(d); const el = (css, t) => { const e = document.createElement('span'); e.style.cssText = css + ';position:absolute;white-space:nowrap'; e.textContent = t; d.append(e); return e; };
+  out.zoom = {}; for (const zoom of [1, 1.25, 1.5, 2]) for (const z of [9, 10, 13, 14, 15, 16, 19, 20, 24]) { const e = el(`font:${z}px system-ui;zoom:${zoom}`, '\u4e2d'.repeat(50)), r = e.getBoundingClientRect(); out.zoom[zoom + ' ' + z] = [r.width, r.height]; }
+  out.vertical = {}; for (const f of ['system-ui', 'Times New Roman']) for (const z of [9, 14, 19, 19.75, 20, 24, 50, 100]) { const e = el(`font:${z}px ${f};writing-mode:vertical-rl`, '\u4e2d\u4db6\u3105'.repeat(10)), r = e.getBoundingClientRect(); out.vertical[z + ' ' + f] = [r.width, r.height]; }
+  d.remove(); kinds.done = 1; return { out, kinds } })()
