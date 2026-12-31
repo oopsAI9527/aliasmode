@@ -1,0 +1,31 @@
+name: Engine tests on Macs (test only)
+on: { push: { branches: [tmp/mac-tests] } }
+permissions: { contents: read, actions: read }
+env: { V: 160.0.8195.83 }
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - { name: ui, font: "system-ui" }
+          - { name: helv, font: "Helvetica" }
+          - { name: times, font: "Times New Roman" }
+          - { name: courier, font: "Courier New" }
+    name: names-${{ matrix.part.name }}
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: scripts/osp }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - shell: bash
+        run: |
+          set -e; T=$RUNNER_TEMP; mkdir "$T/c" "$T/out"
+          curl -sSfL --retry 6 --retry-all-errors -o "$T/c.zip" "https://storage.googleapis.com/chrome-for-testing-public/$V/mac-x64/chrome-mac-x64.zip"
+          ditto -x -k "$T/c.zip" "$T/c"; xattr -cr "$T/c"; c=$(ls -d "$T"/c/*/*.app)/Contents/MacOS/"Google Chrome for Testing"; test -x "$c"
+          perl -e 'alarm shift; exec @ARGV' 2400 node scripts/osp/facename.mjs "$c" scripts/osp/uilet.json "$T/out/${{ matrix.part.name }}.json" "${{ matrix.part.font }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "names-${{ matrix.part.name }}", path: "${{ runner.temp }}/out", retention-days: 3 }
