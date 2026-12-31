@@ -1,0 +1,30 @@
+name: Small windows of a normal Firefox (test only)
+on:
+  push: { branches: [tmp/wm] }
+permissions: { contents: read }
+jobs:
+  real:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-2025, part: win.x86_64 }
+          - { runner: macos-26, part: mac.arm64 }
+          - { runner: macos-15-intel, part: mac.x86_64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    env:
+      GATES_LAB_KEY: ${{ secrets.GATES_LAB_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.2.21 }
+      - run: bun install --frozen-lockfile
+      - shell: bash
+        run: bash scripts/osp/ffpipreal.sh gates-candidate-firefox-163-28 ${{ matrix.part }} "$RUNNER_TEMP/out"
+      - if: always()
+        shell: bash
+        run: bun scripts/gates/lab.mjs seal "$RUNNER_TEMP/out" "ffpip-${{ matrix.runner }}.enc"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "ffpip-${{ matrix.runner }}", path: "ffpip-${{ matrix.runner }}.enc", if-no-files-found: warn }
