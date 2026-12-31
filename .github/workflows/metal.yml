@@ -1,0 +1,28 @@
+name: Metal cache, Firefox (test only)
+on:
+  push: { branches: [tmp/metal] }
+permissions: { contents: read }
+jobs:
+  look:
+    strategy: { fail-fast: false, matrix: { include: [ { name: mac26, runner: macos-26 }, { name: mac15, runner: macos-15 } ] } }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    env: { GATES_LAB_KEY: "${{ secrets.GATES_LAB_KEY }}", GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.2.21 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: bun install --frozen-lockfile
+      - shell: bash
+        run: |
+          set -e; T="$RUNNER_TEMP"; mkdir -p "$T/f/x" "$T/out"; gh release download gates-candidate-firefox-163-29 -R aliasmode/aliasmode-firefox -p '*mac.arm64*' -D "$T/f"; ditto -x -k "$T"/f/*.zip "$T/f/x"
+          echo "FFOURS=$(find "$T/f/x" -path '*Contents/MacOS/aliasmode' | head -1)" >> "$GITHUB_ENV"
+      - shell: bash
+        run: node scripts/osp/metalff.mjs "$FFOURS" "$RUNNER_TEMP/out/ff.json" > "$RUNNER_TEMP/out/ff.log" 2>&1 || tail -n 3 "$RUNNER_TEMP/out/ff.log" | cut -c1-200
+      - if: always()
+        run: bun scripts/gates/lab.mjs seal "$RUNNER_TEMP/out" "metalff-${{ matrix.name }}.enc"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "metalff-${{ matrix.name }}", path: "metalff-${{ matrix.name }}.enc", if-no-files-found: warn }
