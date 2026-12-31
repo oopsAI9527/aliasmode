@@ -1,0 +1,2 @@
+(async () => { const m = (q) => matchMedia(q).matches; const c = document.createElement("div"); c.style.cssText = "border:0.7px solid"; document.body.append(c);
+  return { out: { screen: [screen.width, screen.height], avail: [screen.availLeft, screen.availTop, screen.availWidth, screen.availHeight], ratio: devicePixelRatio, outer: [outerWidth, outerHeight], inner: [innerWidth, innerHeight], at: [screenX, screenY], border: getComputedStyle(c).borderTopWidth, depth: screen.colorDepth, hdr: m("(dynamic-range: high)") }, kinds: {} }; })()
