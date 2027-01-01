@@ -1,0 +1,15 @@
+(async () => { const root = await navigator.storage.getDirectory(); for await (const k of root.keys()) await root.removeEntry(k, { recursive: true }).catch(() => 0);
+  const t = async (f) => { try { const r = await f(); return r === undefined ? "ok" : r; } catch (e) { return e.name + ": " + String(e.message).slice(0, 90); } };
+  const list = async (d) => { const a = []; for await (const [k, v] of d.entries()) a.push(k + (v.name === k ? "" : "!" + v.name) + (v.kind === "file" ? "" : "/")); return a.sort().join(" ; "); };
+  const N = ["a:b", "C:x", "D:", "ab:c", "a:b:c", "é:x", "1:x", ":x", "a::b", "z:.", "z:..", " q:r", "v:.txt"], o = {};
+  const fill = async (d) => { const r = []; for (const n of N) r.push(await t(async () => { const h = await d.getFileHandle(n, { create: true }); return h.name === n ? "ok" : h.name; })); return r.join(" | "); };
+  o.rootMade = await fill(root); o.root = await t(() => list(root)); o.again = (await Promise.all(N.map((n) => t(async () => (await root.getFileHandle(n)).name)))).join(" | ");
+  o.opened = await t(async () => { const a = []; for await (const h of root.values()) a.push(h.name + ":" + await t(async () => (await h.getFile()).name)); return a.sort().join(" ; "); });
+  const fresh = async () => { for (const n of [...N, "b", "x", "", "b:c", ":b", "r", ".txt"]) await root.removeEntry(n, { recursive: true }).catch(() => 0); };
+  await fresh(); o.left = await t(() => list(root));
+  const sub = await root.getDirectoryHandle("sub", { create: true }); o.subMade = await fill(sub); o.sub = await t(() => list(sub)); await root.removeEntry("sub", { recursive: true });
+  const ed = await root.getDirectoryHandle("e:dir", { create: true }); o.dirName = ed.name; await ed.getFileHandle("in:side", { create: true }); await ed.getFileHandle("i:n", { create: true }); o.dirIn = await t(() => list(ed)); o.dirRoot = await t(() => list(root)); o.dirResolve = await t(async () => JSON.stringify(await root.resolve(await ed.getFileHandle("i:n")))); await root.removeEntry("e:dir", { recursive: true });
+  const mv = async (from, to) => { const r = await t(async () => { const h = await root.getFileHandle(from, { create: true }); await h.move(to); return h.name; }); const l = await t(() => list(root)); for await (const k of root.keys()) await root.removeEntry(k, { recursive: true }).catch(() => 0); await root.removeEntry(from).catch(() => 0); await root.removeEntry(to).catch(() => 0); return r + " -> " + l; };
+  o.mv1 = await mv("f1", "g:h"); o.mv2 = await mv("i:j", "k"); o.mv3 = await mv("i:j", "l:m"); o.mv4 = await mv("f4", "ab:c");
+  const s2 = await root.getDirectoryHandle("s2", { create: true }); o.mvSub = await t(async () => { const h = await s2.getFileHandle("l", { create: true }); await h.move("m:n"); return h.name + " -> " + await list(s2); }); o.mvInto = await t(async () => { const h = await root.getFileHandle("q", { create: true }); await h.move(s2, "r:s"); return h.name + " -> " + await list(s2); }); o.mvOut = await t(async () => { const h = await s2.getFileHandle("r:s"); await h.move(root, "t:u"); return h.name + " -> " + await list(root); });
+  return o; })()
