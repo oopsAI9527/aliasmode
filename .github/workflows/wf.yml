@@ -1,0 +1,48 @@
+name: Sign-in message forms of normal Chrome (test only)
+'on':
+  push:
+    branches:
+    - tmp/signin2
+permissions:
+  contents: read
+jobs:
+  look:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - { name: win25, runner: windows-2025 }
+        - { name: win11arm, runner: windows-11-arm }
+        - { name: win22, runner: windows-2022 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    env:
+      GATES_LAB_KEY: ${{ secrets.GATES_LAB_KEY }}
+    steps:
+    - uses: actions/checkout@v4
+    - uses: oven-sh/setup-bun@v2
+      with:
+        bun-version: 1.2.21
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+    - name: Look
+      shell: bash
+      run: |
+        T="${RUNNER_TEMP//\\//}"; mkdir -p "$T/out"
+        openssl req -x509 -newkey rsa:2048 -nodes -days 2 -keyout "$T/k.pem" -out "$T/c.pem" -subj "//CN=example.com" > /dev/null 2>&1; [ -s "$T/c.pem" ] || MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -keyout "$T/k.pem" -out "$T/c.pem" -subj "/CN=example.com"
+        C="C:/Program Files/Google/Chrome/Application/chrome.exe"; ls -la "$C"
+        node scripts/osp/kinds.mjs "$T/out/kinds.json" "$C" "$T/k.pem" "$T/c.pem" || true
+        node scripts/osp/kinds.mjs "$T/out/kinds2.json" "$C" "$T/k.pem" "$T/c.pem" || true
+        powershell -Command "(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion') | Select-Object CurrentBuild,UBR,DisplayVersion,ProductName | ConvertTo-Json" > "$T/out/system.json"
+        ls -la "$T/out"
+    - name: Seal results
+      if: always()
+      shell: bash
+      run: bun scripts/gates/lab.mjs seal "${RUNNER_TEMP//\\//}/out" "out-${{ matrix.name }}.enc"
+    - if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: out-${{ matrix.name }}
+        path: out-${{ matrix.name }}.enc
+        if-no-files-found: warn
